@@ -159,6 +159,7 @@ function HelpDialog() {
         </ul>
         <h3>Contextmenu's</h3>
         <ul>
+          <li>Kies <strong>Format XML</strong> of <strong>Format XSLT</strong> na een rechtsklik in de bijbehorende editor om geneste elementen in te springen. Elementen met tekstinhoud blijven op één regel. In XSLT blijven letterlijke elementen met een XSLT-instructie, zoals <code>&lt;naam&gt;&lt;xsl:value-of select="..."/&gt;&lt;/naam&gt;</code>, ook inline. Gemengde inhoud en <code>xml:space="preserve"</code> worden niet aangepast.</li>
           <li>Rechtsklik in de XML-editor en kies <strong>Copy XPath</strong> om het XPath van de element- of attribuutlocatie te kopiëren. Unieke elementen krijgen geen index. Herhaalde elementen gebruiken waar mogelijk een uniek attribuut, anders een index.</li>
           <li>Rechtsklik in een XSLT-<code>select</code> of <code>match</code>-expressie om <strong>Highlight XML scope</strong> te zien en de geselecteerde XML-elementen te markeren.</li>
           <li>Rechtsklik op een parametervoorbeeld zoals <code>$greeting</code> of een parameterdeclaratie voor <strong>Highlight parameter input</strong>. De bijbehorende parameterinvoer wordt gemarkeerd. Ontbreekt invoer, dan meldt de app of de stylesheet een standaardwaarde gebruikt.</li>

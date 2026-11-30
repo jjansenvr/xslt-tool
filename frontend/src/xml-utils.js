@@ -1,5 +1,128 @@
 export const XSLT_NS = 'http://www.w3.org/1999/XSL/Transform';
 
+export function formatXml(source, { indent = '  ', keepXsltChildrenInline = false } = {}) {
+  const document = new DOMParser().parseFromString(source, 'application/xml');
+  if (!document.documentElement || document.querySelector('parsererror')) {
+    throw new Error('Ongeldige XML/XSLT; formatteren is niet mogelijk.');
+  }
+  const parsedElements = [...document.getElementsByTagName('*')];
+  let elementIndex = 0;
+
+  function readMarkupEnd(start) {
+    const terminators = source.startsWith('<!--', start)
+      ? ['-->', 4]
+      : source.startsWith('<![CDATA[', start)
+        ? [']]>', 9]
+        : source.startsWith('<?', start)
+          ? ['?>', 2]
+          : null;
+    if (terminators) {
+      const end = source.indexOf(terminators[0], start + terminators[1]);
+      if (end < 0) throw new Error('Ongeldige XML/XSLT; formatteren is niet mogelijk.');
+      return end + terminators[0].length;
+    }
+
+    let quote = '';
+    let subsetDepth = 0;
+    for (let index = start + 1; index < source.length; index++) {
+      const char = source[index];
+      if (quote) {
+        if (char === quote) quote = '';
+      } else if (char === '"' || char === "'") {
+        quote = char;
+      } else if (source.startsWith('<!DOCTYPE', start) && char === '[') {
+        subsetDepth++;
+      } else if (source.startsWith('<!DOCTYPE', start) && char === ']') {
+        subsetDepth = Math.max(0, subsetDepth - 1);
+      } else if (char === '>' && subsetDepth === 0) {
+        return index + 1;
+      }
+    }
+    throw new Error('Ongeldige XML/XSLT; formatteren is niet mogelijk.');
+  }
+
+  function parseNodes() {
+    const root = { type: 'root', children: [] };
+    const stack = [root];
+    let cursor = 0;
+    while (cursor < source.length) {
+      const start = source.indexOf('<', cursor);
+      if (start < 0) {
+        if (cursor < source.length) stack[stack.length - 1].children.push({ type: 'text', raw: source.slice(cursor) });
+        break;
+      }
+      if (start > cursor) stack[stack.length - 1].children.push({ type: 'text', raw: source.slice(cursor, start) });
+      const end = readMarkupEnd(start);
+      const raw = source.slice(start, end);
+      if (raw.startsWith('</')) {
+        const node = stack.pop();
+        node.close = raw;
+      } else if (raw.startsWith('<!') && !raw.startsWith('<!--') && !raw.startsWith('<![CDATA[')) {
+        stack[stack.length - 1].children.push({ type: 'markup', raw });
+      } else if (raw.startsWith('<!--') || raw.startsWith('<![CDATA[') || raw.startsWith('<?')) {
+        stack[stack.length - 1].children.push({
+          type: raw.startsWith('<![CDATA[') ? 'cdata' : 'markup',
+          raw
+        });
+      } else {
+        const selfClosing = /\/\s*>$/.test(raw);
+        const node = {
+          type: 'element',
+          open: raw,
+          close: '',
+          children: [],
+          selfClosing,
+          isXslt: parsedElements[elementIndex++]?.namespaceURI === XSLT_NS
+        };
+        stack[stack.length - 1].children.push(node);
+        if (!selfClosing) stack.push(node);
+      }
+      cursor = end;
+    }
+    return root;
+  }
+
+  const root = parseNodes();
+  const rawNode = node => {
+    if (node.type !== 'element') return node.raw;
+    return node.open + node.children.map(rawNode).join('') + node.close;
+  };
+  const line = depth => indent.repeat(depth);
+
+  function render(node, depth, inheritedPreserve = false) {
+    if (node.type !== 'element') return `${line(depth)}${node.raw}`;
+    if (node.selfClosing) return `${line(depth)}${node.open}`;
+
+    const spaceSetting = /\bxml:space\s*=\s*(["'])(preserve|default)\1/.exec(node.open)?.[2];
+    const preserve = spaceSetting === 'preserve' || (inheritedPreserve && spaceSetting !== 'default');
+    const hasInlineXslt = keepXsltChildrenInline && !node.isXslt &&
+      node.children.some(child => child.type === 'element' && child.isXslt);
+    const hasText = node.children.some(child =>
+      child.type === 'cdata' ||
+      (child.type === 'text' && (child.raw.trim() !== '' || !/[\r\n]/.test(child.raw)))
+    );
+    if (preserve || hasInlineXslt || hasText) return `${line(depth)}${rawNode(node)}`;
+
+    const children = node.children.filter(child =>
+      child.type !== 'text' || child.raw.trim() !== '' || !/[\r\n]/.test(child.raw)
+    );
+    if (!children.some(child => child.type === 'element')) {
+      return `${line(depth)}${node.open}${node.children.map(child => child.raw).join('')}${node.close}`;
+    }
+    return [
+      `${line(depth)}${node.open}`,
+      ...children.map(child => render(child, depth + 1, preserve)),
+      `${line(depth)}${node.close}`
+    ].join('\n');
+  }
+
+  const formatted = root.children
+    .filter(node => node.type !== 'text' || node.raw.trim() !== '')
+    .map(node => render(node, 0))
+    .join('\n');
+  return formatted + (source.endsWith('\n') ? '\n' : '');
+}
+
 // Source position of the element or attribute at `offset`, as an XPath. Unique siblings get no index.
 export function getXPathAt(source, offset) {
   const limit = Math.min(offset, source.length);

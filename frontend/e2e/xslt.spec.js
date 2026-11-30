@@ -70,6 +70,20 @@ test('copies the XPath of the element under the cursor', async ({ page }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('/persons/person[@id="2"]/name');
 });
 
+test('formats input XML from its editor action', async ({ page }) => {
+  await setValue(page, 'xml', '<root><name>Jan</name><details><city>Utrecht</city></details></root>');
+  await runAction(page, 'xml', 'format-input-xml');
+  expect((await getValue(page, 'xml')).replace(/\r\n/g, '\n')).toBe(
+    '<root>\n  <name>Jan</name>\n  <details>\n    <city>Utrecht</city>\n  </details>\n</root>'
+  );
+});
+
+test('formats XSLT and keeps text-containing tags together', async ({ page }) => {
+  await setValue(page, 'xslt', '<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><greeting><xsl:value-of select="person/name"/></greeting></xsl:template></xsl:stylesheet>');
+  await runAction(page, 'xslt', 'format-xslt');
+  expect((await getValue(page, 'xslt')).replace(/\r\n/g, '\n')).toContain('  <xsl:template match="/">\n    <greeting><xsl:value-of select="person/name"/></greeting>\n  </xsl:template>');
+});
+
 test('highlights the XML scope of a select expression', async ({ page }) => {
   await placeCursor(page, 'xslt', 'select="person"', 10);
   await runAction(page, 'xslt', 'highlight-xml-scope');

@@ -20,6 +20,8 @@ The tool starts with example XML, an XSLT 3.0 stylesheet, and a `greeting` param
 
 The XML editor suggests element and attribute names from the active input. In the XSLT editor, press **Ctrl+Space** or select **Elementen & functies** for common XSLT elements and XPath functions.
 
+Right-click in the **Input XML** or **XSLT** editor and select **Format XML** or **Format XSLT** to indent nested elements. Elements containing text, such as `<name>Jan</name>`, stay on one line. In XSLT, literal result elements containing an XSLT instruction, such as `<name><xsl:value-of select="..."/></name>`, also stay on one line. Mixed content and content marked with `xml:space="preserve"` are left unchanged to avoid changing meaningful whitespace. Invalid XML cannot be formatted.
+
 Right-click a position in the XML editor and choose **Copy XPath** to copy an XPath for the element at that location. Unique elements are not numbered; repeated siblings use a unique attribute predicate when possible (for example, `adres[@type="woon"]`), and otherwise a numeric index. On an attribute, the XPath includes that attribute.
 
 Right-click in the XSLT editor to show the relevant context action:

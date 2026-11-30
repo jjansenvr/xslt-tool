@@ -1,7 +1,52 @@
 import { describe, expect, it } from 'vitest';
-import { buildParamInsertion, getElementSourceRanges, getXPathAt } from './xml-utils.js';
+import { buildParamInsertion, formatXml, getElementSourceRanges, getXPathAt } from './xml-utils.js';
 
 const at = (source, marker, shift = 1) => getXPathAt(source, source.indexOf(marker) + shift);
+
+describe('formatXml', () => {
+  it('indents nested elements while keeping text elements on one line', () => {
+    expect(formatXml('<root><person><name>Jan</name><active>true</active></person></root>')).toBe(
+      '<root>\n  <person>\n    <name>Jan</name>\n    <active>true</active>\n  </person>\n</root>'
+    );
+  });
+
+  it('keeps XSLT instructions inline inside literal result elements when requested', () => {
+    const source = '<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><name><xsl:value-of select="person/name"/></name></xsl:template></xsl:stylesheet>';
+    expect(formatXml(source, { keepXsltChildrenInline: true })).toBe(
+      '<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform">\n' +
+      '  <xsl:template match="/">\n' +
+      '    <name><xsl:value-of select="person/name"/></name>\n' +
+      '  </xsl:template>\n' +
+      '</xsl:stylesheet>'
+    );
+    expect(formatXml(source)).not.toContain('<name><xsl:value-of');
+  });
+
+  it('preserves mixed content and xml:space content', () => {
+    const mixed = '<p>tekst <b>vet</b> meer</p>';
+    const whitespaceMixed = '<p> <b>vet</b> </p>';
+    const preserved = '<root xml:space="preserve"><a>  <b/>  </a></root>';
+    expect(formatXml(mixed)).toBe(mixed);
+    expect(formatXml(whitespaceMixed)).toBe(whitespaceMixed);
+    expect(formatXml(preserved)).toBe(preserved);
+  });
+
+  it('retains declarations, comments, CDATA and inline element content', () => {
+    const source = '<?xml version="1.0"?><root><!--info--><text><![CDATA[a<b]]></text><empty/></root>';
+    expect(formatXml(source)).toBe(
+      '<?xml version="1.0"?>\n<root>\n  <!--info-->\n  <text><![CDATA[a<b]]></text>\n  <empty/>\n</root>'
+    );
+  });
+
+  it('does not reformat invalid XML', () => {
+    expect(() => formatXml('<root><child></root>')).toThrow('Ongeldige XML/XSLT');
+  });
+
+  it('is idempotent', () => {
+    const source = '<root><a>tekst</a><b><c/></b></root>';
+    expect(formatXml(formatXml(source))).toBe(formatXml(source));
+  });
+});
 
 describe('getXPathAt', () => {
   const source = `<persons>

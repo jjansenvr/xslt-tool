@@ -3,7 +3,7 @@ import { downloadText } from './download.js';
 import { isPlayground, stateStorage } from './playground.js';
 import { createFile, folderSupported, openFolder, writeFile } from './xslt-folder.js';
 import { XSLT_EXAMPLES } from './xslt-examples.js';
-import { XSLT_NS, buildParamInsertion, getElementSourceRanges, getXPathAt } from './xml-utils.js';
+import { XSLT_NS, buildParamInsertion, formatXml, getElementSourceRanges, getXPathAt } from './xml-utils.js';
 
 export function initializeLegacyWorkspace() {
 const MONACO = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs';
@@ -119,6 +119,35 @@ const MONACO = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs';
       const xsltEd = monaco.editor.create($('xslt'), { ...opts, value: typeof savedState?.xslt === 'string' ? savedState.xslt : SAMPLE_XSLT });
       const xsdEd = monaco.editor.create($('xsd'), { ...opts, value: typeof savedState?.xsd === 'string' ? savedState.xsd : '' });
       const outEd = monaco.editor.create($('output'), { ...opts, value: '', readOnly: true });
+
+      function addFormatAction(editor, id, label) {
+        editor.addAction({
+          id,
+          label,
+          contextMenuGroupId: '1_modification',
+          contextMenuOrder: 1,
+          run: () => {
+            const model = editor.getModel();
+            let formatted;
+            try {
+              formatted = formatXml(model.getValue(), { keepXsltChildrenInline: id === 'format-xslt' });
+            } catch (error) {
+              setStatus($('outStatus'), error.message, 'err');
+              return;
+            }
+            if (formatted === model.getValue()) {
+              setStatus($('outStatus'), `${label}: er is niets te wijzigen.`, 'info');
+              return;
+            }
+            editor.pushUndoStop();
+            editor.executeEdits(id, [{ range: model.getFullModelRange(), text: formatted }]);
+            editor.pushUndoStop();
+            setStatus($('outStatus'), `${label}: opmaak toegepast.`, 'ok');
+          }
+        });
+      }
+      addFormatAction(xmlEd, 'format-input-xml', 'Format XML');
+      addFormatAction(xsltEd, 'format-xslt', 'Format XSLT');
 
       let contextMenuPosition;
       xmlEd.onContextMenu(event => {
